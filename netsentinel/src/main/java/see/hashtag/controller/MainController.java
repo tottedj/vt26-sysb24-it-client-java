@@ -43,10 +43,10 @@ public class MainController {
     @FXML
     public void initialize() {
         List<ResourceConfig> resources = List.of(
-                new ResourceConfig("Departments",       "/api/departments",       "Employees",         "/api/departments/{id}/employees"),
-                new ResourceConfig("Employees",         "/api/employees",         "Devices",           "/api/employees/{id}/devices"),
-                new ResourceConfig("Devices",           "/api/devices",           "Incidents",         "/api/devices/{id}/incidents"),
-                new ResourceConfig("Incidents",         "/api/incidents",         "Security Measures", "/api/incidents/{id}/security-measures"),
+            new ResourceConfig("Departments",       "/api/departments",       "Employees",         "/api/departments/{departmentName}/employees"),
+            new ResourceConfig("Employees",         "/api/employees",         "Devices",           "/api/employees/{employeeNo}/devices"),
+            new ResourceConfig("Devices",           "/api/devices",           "Incidents",         "/api/devices/{serialNumber}/incidents"),
+            new ResourceConfig("Incidents",         "/api/incidents",         "Security Measures", "/api/incidents/{id}/security-measures"),
                 new ResourceConfig("Security Measures", "/api/security-measures", null,                null)
         );
 
@@ -65,27 +65,38 @@ public class MainController {
 
         TextField idField = new TextField();
         idField.setPromptText("ID");
-        idField.setPrefWidth(70);
-        idField.setMaxWidth(70);
+        idField.setPrefWidth(110);
+        idField.setMaxWidth(110);
+
+        TextField pageField = new TextField("1");
+        pageField.setPromptText("Page");
+        pageField.setPrefWidth(55);
+        pageField.setMaxWidth(55);
+
+        TextField pageSizeField = new TextField("10");
+        pageSizeField.setPromptText("Size");
+        pageSizeField.setPrefWidth(55);
+        pageSizeField.setMaxWidth(55);
 
         Button fetchAllBtn  = new Button("Fetch All");
         Button fetchByIdBtn = new Button("Fetch by ID");
 
-        fetchAllBtn.setOnAction(e -> fetchAndDisplay(config.endpoint(), table, statusLabel));
+        fetchAllBtn.setOnAction(e -> fetchAndDisplay(config.endpoint(), table, statusLabel, pageField, pageSizeField));
         fetchByIdBtn.setOnAction(e -> {
             String id = idField.getText().trim();
             if (id.isEmpty()) { statusLabel.setText("Enter an ID first"); return; }
-            fetchAndDisplay(config.endpoint() + "/" + id, table, statusLabel);
+            fetchAndDisplay(config.endpoint() + "/" + id, table, statusLabel, pageField, pageSizeField);
         });
 
-        HBox controls = new HBox(8, fetchAllBtn, new Label("ID:"), idField, fetchByIdBtn);
+        HBox controls = new HBox(8, fetchAllBtn, new Label("ID:"), idField, fetchByIdBtn,
+                new Label("Page:"), pageField, new Label("Size:"), pageSizeField);
 
         if (config.relatedLabel() != null) {
             Button fetchRelatedBtn = new Button("Fetch " + config.relatedLabel());
             fetchRelatedBtn.setOnAction(e -> {
                 String id = idField.getText().trim();
                 if (id.isEmpty()) { statusLabel.setText("Enter an ID first"); return; }
-                fetchAndDisplay(config.relatedEndpoint().replace("{id}", id), table, statusLabel);
+                fetchAndDisplay(config.relatedEndpoint().replaceAll("\\{[^}]+}", id), table, statusLabel, pageField, pageSizeField);
             });
             controls.getChildren().add(fetchRelatedBtn);
         }
@@ -99,13 +110,15 @@ public class MainController {
         return new Tab(config.name(), content);
     }
 
-    private void fetchAndDisplay(String path, TableView<Map<String, String>> table, Label statusLabel) {
-        statusLabel.setText("Loading " + path + " ...");
+    private void fetchAndDisplay(String path, TableView<Map<String, String>> table, Label statusLabel,
+                                 TextField pageField, TextField pageSizeField) {
+        String fullPath = withPaging(path, pageField.getText().trim(), pageSizeField.getText().trim());
+        statusLabel.setText("Loading " + fullPath + " ...");
         table.setDisable(true);
 
         executor.submit(() -> {
             try {
-                List<JsonObject> objects = apiService.fetch(path);
+                List<JsonObject> objects = apiService.fetch(fullPath);
 
                 List<String> columns = new ArrayList<>();
                 List<Map<String, String>> rows = new ArrayList<>();
@@ -135,7 +148,7 @@ public class MainController {
                     }
                     table.setItems(FXCollections.observableArrayList(rows));
                     table.setDisable(false);
-                    statusLabel.setText("Loaded " + rows.size() + " record(s) from " + path);
+                    statusLabel.setText("Loaded " + rows.size() + " record(s) from " + fullPath);
                 });
 
             } catch (Exception ex) {
@@ -145,5 +158,23 @@ public class MainController {
                 });
             }
         });
+    }
+
+    private String withPaging(String path, String page, String pageSize) {
+        if (page.isEmpty() && pageSize.isEmpty()) {
+            return path;
+        }
+        StringBuilder sb = new StringBuilder(path);
+        sb.append(path.contains("?") ? "&" : "?");
+        if (!page.isEmpty()) {
+            sb.append("page=").append(page);
+        }
+        if (!pageSize.isEmpty()) {
+            if (!page.isEmpty()) {
+                sb.append("&");
+            }
+            sb.append("pageSize=").append(pageSize);
+        }
+        return sb.toString();
     }
 }
