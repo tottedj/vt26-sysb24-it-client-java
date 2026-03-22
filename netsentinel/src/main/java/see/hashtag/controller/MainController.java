@@ -53,9 +53,11 @@ public class MainController {
         this.apiService = apiService;
     }
 
+    // Build tabs and wire UI controls when the view is loaded.
     @FXML
     public void initialize() {
-        List<ResourceConfig> resources = List.of(
+        // Configuration for each tab: API path, labels, and related-resource lookup.
+        List<ResourceConfig> resourceConfigs = List.of(
             new ResourceConfig("Departments",       "/api/departments",       "Department Name",  "Employees",         "/api/departments/{departmentName}/employees"),
             new ResourceConfig("Employees",         "/api/employees",         "Employee No",       "Devices",           "/api/employees/{employeeNo}/devices"),
             new ResourceConfig("Devices",           "/api/devices",           "Serial Number",     "Incidents",         "/api/devices/{serialNumber}/incidents"),
@@ -63,66 +65,84 @@ public class MainController {
                 new ResourceConfig("Security Measures", "/api/security-measures", "ID",                null,                null)
         );
 
-        for (ResourceConfig config : resources) {
+        for (ResourceConfig config : resourceConfigs) {
             tabPane.getTabs().add(createTab(config));
         }
     }
 
     private Tab createTab(ResourceConfig config) {
-        TableView<Map<String, String>> table = new TableView<>();
-        table.setPlaceholder(new Label("Press a button to load data"));
-        VBox.setVgrow(table, Priority.ALWAYS);
+        TableView<Map<String, String>> tableView = new TableView<>();
+        tableView.setPlaceholder(new Label("Press a button to load data"));
+        VBox.setVgrow(tableView, Priority.ALWAYS);
 
         Label statusLabel = new Label("Ready");
         statusLabel.setPadding(new Insets(2, 4, 2, 4));
 
-        TextField idField = new TextField();
-        idField.setPromptText(config.idLabel());
-        idField.setPrefWidth(110);
-        idField.setMaxWidth(110);
+        TextField idInput = new TextField();
+        idInput.setPromptText(config.idLabel());
+        idInput.setPrefWidth(110);
+        idInput.setMaxWidth(110);
 
-        TextField pageField = new TextField("1");
-        pageField.setPromptText("Page");
-        pageField.setPrefWidth(55);
-        pageField.setMaxWidth(55);
+        TextField pageInput = new TextField("1");
+        pageInput.setPromptText("Page");
+        pageInput.setPrefWidth(55);
+        pageInput.setMaxWidth(55);
 
-        TextField pageSizeField = new TextField("10");
-        pageSizeField.setPromptText("Size");
-        pageSizeField.setPrefWidth(55);
-        pageSizeField.setMaxWidth(55);
+        TextField pageSizeInput = new TextField("10");
+        pageSizeInput.setPromptText("Size");
+        pageSizeInput.setPrefWidth(55);
+        pageSizeInput.setMaxWidth(55);
 
-        Button fetchAllBtn  = new Button("Fetch All");
-        Button fetchByIdBtn = new Button("Fetch Single");
+        Button fetchAllButton  = new Button("Fetch All");
+        Button fetchByIdButton = new Button("Fetch Single");
 
-        fetchAllBtn.setOnAction(e -> fetchAndDisplay(config.endpoint(), table, statusLabel, pageField, pageSizeField));
-        fetchByIdBtn.setOnAction(e -> {
-            String id = idField.getText().trim();
-            if (id.isEmpty()) { statusLabel.setText("Enter an ID first"); return; }
-            fetchAndDisplay(config.endpoint() + "/" + id, table, statusLabel, pageField, pageSizeField);
+        // Wire button handlers to API requests.
+        fetchAllButton.setOnAction(e ->
+                fetchAndDisplay(config.endpoint(), tableView, statusLabel, pageInput, pageSizeInput));
+        fetchByIdButton.setOnAction(e -> {
+            String id = idInput.getText().trim();
+            if (id.isEmpty()) {
+                statusLabel.setText("Enter an ID first");
+                return;
+            }
+            String endpoint = config.endpoint() + "/" + id;
+            fetchAndDisplay(endpoint, tableView, statusLabel, pageInput, pageSizeInput);
         });
 
-        HBox controls = new HBox(8, fetchAllBtn, new Label(config.idLabel() + ":"), idField, fetchByIdBtn,
-                new Label("Page:"), pageField, new Label("Size:"), pageSizeField);
+        HBox controls = new HBox(8,
+                fetchAllButton,
+                new Label(config.idLabel() + ":"),
+                idInput,
+                fetchByIdButton,
+                new Label("Page:"),
+                pageInput,
+                new Label("Size:"),
+                pageSizeInput);
 
         if (config.relatedLabel() != null) {
-            Button fetchRelatedBtn = new Button("Fetch " + config.relatedLabel());
-            fetchRelatedBtn.setOnAction(e -> {
-                String id = idField.getText().trim();
-                if (id.isEmpty()) { statusLabel.setText("Enter an ID first"); return; }
-                fetchAndDisplay(config.relatedEndpoint().replaceAll("\\{[^}]+}", id), table, statusLabel, pageField, pageSizeField);
+            Button fetchRelatedButton = new Button("Fetch " + config.relatedLabel());
+            fetchRelatedButton.setOnAction(e -> {
+                String id = idInput.getText().trim();
+                if (id.isEmpty()) {
+                    statusLabel.setText("Enter an ID first");
+                    return;
+                }
+                String endpoint = config.relatedEndpoint().replaceAll("\\{[^}]+}", id);
+                fetchAndDisplay(endpoint, tableView, statusLabel, pageInput, pageSizeInput);
             });
-            controls.getChildren().add(fetchRelatedBtn);
+            controls.getChildren().add(fetchRelatedButton);
         }
 
         controls.setPadding(new Insets(8));
         controls.setAlignment(Pos.CENTER_LEFT);
 
-        VBox content = new VBox(4, controls, statusLabel, table);
+        VBox content = new VBox(4, controls, statusLabel, tableView);
         content.setPadding(new Insets(4));
 
         return new Tab(config.name(), content);
     }
 
+    // Fetch JSON from the API, flatten it, and render it into the table.
     private void fetchAndDisplay(String path, TableView<Map<String, String>> table, Label statusLabel,
                                  TextField pageField, TextField pageSizeField) {
         String fullPath = withPaging(path, pageField.getText().trim(), pageSizeField.getText().trim());
@@ -131,23 +151,28 @@ public class MainController {
 
         executor.submit(() -> {
             try {
+                // Fetch and flatten results on a background thread to keep the UI responsive.
                 List<JsonObject> objects = apiService.fetch(fullPath);
 
-                List<String> columns = new ArrayList<>();
+                List<String> columnOrder = new ArrayList<>();
                 List<Map<String, String>> rows = new ArrayList<>();
 
                 for (JsonObject obj : objects) {
-                    Map<String, String> row = new LinkedHashMap<>();
-                    flattenObject(obj, "", row);
-                    for (String key : row.keySet()) {
-                        if (!columns.contains(key)) columns.add(key);
+                    Map<String, String> rowValues = new LinkedHashMap<>();
+                    // Flatten JSON to a dot-separated map so it fits a simple table view.
+                    flattenObject(obj, "", rowValues);
+                    for (String key : rowValues.keySet()) {
+                        if (!columnOrder.contains(key)) {
+                            columnOrder.add(key);
+                        }
                     }
-                    rows.add(row);
+                    rows.add(rowValues);
                 }
 
                 Platform.runLater(() -> {
+                    // Rebuild columns every time because the API shape can vary.
                     table.getColumns().clear();
-                    for (String col : columns) {
+                    for (String col : columnOrder) {
                         TableColumn<Map<String, String>, String> tc = new TableColumn<>(col);
                         tc.setCellValueFactory(data ->
                                 new SimpleStringProperty(data.getValue().getOrDefault(col, "")));
@@ -168,6 +193,7 @@ public class MainController {
         });
     }
 
+    // Add paging parameters to the endpoint if page and/or pageSize are provided.
     private String withPaging(String path, String page, String pageSize) {
         if (page.isEmpty() && pageSize.isEmpty()) {
             return path;
@@ -186,13 +212,16 @@ public class MainController {
         return sb.toString();
     }
 
+    // Flatten a JSON object into a map of dot-separated keys to string values.
     private void flattenObject(JsonObject obj, String prefix, Map<String, String> row) {
+        // Recursively flatten nested JSON objects into dot-separated keys.
         for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
             String key = prefix.isEmpty() ? entry.getKey() : prefix + "." + entry.getKey();
             flattenElement(entry.getValue(), key, row);
         }
     }
 
+    // Flatten any JSON element (object, array, or primitive) into a single cell value.
     private void flattenElement(JsonElement element, String key, Map<String, String> row) {
         if (element == null || element.isJsonNull()) {
             row.put(key, "");
@@ -210,6 +239,7 @@ public class MainController {
         row.put(key, primitiveToString(element.getAsJsonPrimitive()));
     }
 
+    // Summarize arrays for table display (inline primitives or a count).
     private String summarizeArray(JsonArray array) {
         if (array.isEmpty()) {
             return "";
@@ -231,10 +261,9 @@ public class MainController {
         return "[" + array.size() + " items]";
     }
 
+    // Convert a JSON primitive into a display string.
     private String primitiveToString(JsonPrimitive primitive) {
-        if (primitive.isString()) {
-            return primitive.getAsString();
-        }
+        // Gson exposes all primitives as strings; keep it simple for display.
         return primitive.getAsString();
     }
 }
