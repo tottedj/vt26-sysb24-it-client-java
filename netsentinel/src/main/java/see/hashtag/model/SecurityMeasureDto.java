@@ -1,9 +1,12 @@
 package see.hashtag.model;
 
+import java.time.LocalDateTime;
+
 public class SecurityMeasureDto {
     public String id;
-    public String name;
     public String description;
-    public String type;
-    public String incidentId;
+    public String result;
+    public IncidentDto incident;
+    public EmployeeDto employee;
+    public LocalDateTime performedAt;
 }

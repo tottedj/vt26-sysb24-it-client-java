@@ -45,6 +45,7 @@ public class MainController {
     private record ResourceConfig(
             String name,
             String endpoint,
+            String idLabel,
             String relatedLabel,
             String relatedEndpoint) {}
 
@@ -55,11 +56,11 @@ public class MainController {
     @FXML
     public void initialize() {
         List<ResourceConfig> resources = List.of(
-            new ResourceConfig("Departments",       "/api/departments",       "Employees",         "/api/departments/{departmentName}/employees"),
-            new ResourceConfig("Employees",         "/api/employees",         "Devices",           "/api/employees/{employeeNo}/devices"),
-            new ResourceConfig("Devices",           "/api/devices",           "Incidents",         "/api/devices/{serialNumber}/incidents"),
-            new ResourceConfig("Incidents",         "/api/incidents",         "Security Measures", "/api/incidents/{id}/security-measures"),
-                new ResourceConfig("Security Measures", "/api/security-measures", null,                null)
+            new ResourceConfig("Departments",       "/api/departments",       "Department Name",  "Employees",         "/api/departments/{departmentName}/employees"),
+            new ResourceConfig("Employees",         "/api/employees",         "Employee No",       "Devices",           "/api/employees/{employeeNo}/devices"),
+            new ResourceConfig("Devices",           "/api/devices",           "Serial Number",     "Incidents",         "/api/devices/{serialNumber}/incidents"),
+            new ResourceConfig("Incidents",         "/api/incidents",         "ID",                "Security Measures", "/api/incidents/{id}/security-measures"),
+                new ResourceConfig("Security Measures", "/api/security-measures", "ID",                null,                null)
         );
 
         for (ResourceConfig config : resources) {
@@ -76,7 +77,7 @@ public class MainController {
         statusLabel.setPadding(new Insets(2, 4, 2, 4));
 
         TextField idField = new TextField();
-        idField.setPromptText("ID");
+        idField.setPromptText(config.idLabel());
         idField.setPrefWidth(110);
         idField.setMaxWidth(110);
 
@@ -91,7 +92,7 @@ public class MainController {
         pageSizeField.setMaxWidth(55);
 
         Button fetchAllBtn  = new Button("Fetch All");
-        Button fetchByIdBtn = new Button("Fetch by ID");
+        Button fetchByIdBtn = new Button("Fetch Single");
 
         fetchAllBtn.setOnAction(e -> fetchAndDisplay(config.endpoint(), table, statusLabel, pageField, pageSizeField));
         fetchByIdBtn.setOnAction(e -> {
@@ -100,7 +101,7 @@ public class MainController {
             fetchAndDisplay(config.endpoint() + "/" + id, table, statusLabel, pageField, pageSizeField);
         });
 
-        HBox controls = new HBox(8, fetchAllBtn, new Label("ID:"), idField, fetchByIdBtn,
+        HBox controls = new HBox(8, fetchAllBtn, new Label(config.idLabel() + ":"), idField, fetchByIdBtn,
                 new Label("Page:"), pageField, new Label("Size:"), pageSizeField);
 
         if (config.relatedLabel() != null) {
