@@ -1,21 +1,22 @@
 package see.hashtag.service;
 
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.List;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
+
 import see.hashtag.model.ApiClient;
 import see.hashtag.model.DepartmentDto;
 import see.hashtag.model.DeviceDto;
 import see.hashtag.model.EmployeeDto;
 import see.hashtag.model.IncidentDto;
 import see.hashtag.model.SecurityMeasureDto;
-
-import java.lang.reflect.Type;
-import java.util.ArrayList;
-import java.util.List;
 
 public class ApiService {
 

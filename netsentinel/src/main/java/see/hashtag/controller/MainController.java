@@ -1,22 +1,34 @@
 package see.hashtag.controller;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.control.*;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import see.hashtag.service.ApiService;
-
-import java.util.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public class MainController {
 
@@ -125,13 +137,8 @@ public class MainController {
 
                 for (JsonObject obj : objects) {
                     Map<String, String> row = new LinkedHashMap<>();
-                    for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
-                        String key = entry.getKey();
-                        JsonElement val = entry.getValue();
-                        String text = val.isJsonNull() ? ""
-                                : (val.isJsonObject() || val.isJsonArray()) ? val.toString()
-                                : val.getAsString();
-                        row.put(key, text);
+                    flattenObject(obj, "", row);
+                    for (String key : row.keySet()) {
                         if (!columns.contains(key)) columns.add(key);
                     }
                     rows.add(row);
@@ -176,5 +183,57 @@ public class MainController {
             sb.append("pageSize=").append(pageSize);
         }
         return sb.toString();
+    }
+
+    private void flattenObject(JsonObject obj, String prefix, Map<String, String> row) {
+        for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
+            String key = prefix.isEmpty() ? entry.getKey() : prefix + "." + entry.getKey();
+            flattenElement(entry.getValue(), key, row);
+        }
+    }
+
+    private void flattenElement(JsonElement element, String key, Map<String, String> row) {
+        if (element == null || element.isJsonNull()) {
+            row.put(key, "");
+            return;
+        }
+        if (element.isJsonObject()) {
+            flattenObject(element.getAsJsonObject(), key, row);
+            return;
+        }
+        if (element.isJsonArray()) {
+            JsonArray array = element.getAsJsonArray();
+            row.put(key, summarizeArray(array));
+            return;
+        }
+        row.put(key, primitiveToString(element.getAsJsonPrimitive()));
+    }
+
+    private String summarizeArray(JsonArray array) {
+        if (array.isEmpty()) {
+            return "";
+        }
+        boolean allPrimitives = true;
+        for (JsonElement item : array) {
+            if (item == null || item.isJsonNull() || !item.isJsonPrimitive()) {
+                allPrimitives = false;
+                break;
+            }
+        }
+        if (allPrimitives) {
+            List<String> parts = new ArrayList<>();
+            for (JsonElement item : array) {
+                parts.add(primitiveToString(item.getAsJsonPrimitive()));
+            }
+            return String.join(", ", parts);
+        }
+        return "[" + array.size() + " items]";
+    }
+
+    private String primitiveToString(JsonPrimitive primitive) {
+        if (primitive.isString()) {
+            return primitive.getAsString();
+        }
+        return primitive.getAsString();
     }
 }
